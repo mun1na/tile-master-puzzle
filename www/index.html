@@ -1,1 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tile Master Puzzle</title>
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #141c2b;
+      --tile: #1f2a40;
+      --text: #e6edf7;
+      --accent: #38bdf8;
+    }
+    body[data-theme="emerald"] {
+      --bg: #071412;
+      --card: #0f2420;
+      --tile: #173832;
+      --accent: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .tile {
+      aspect-ratio: 1;
+      border: 0;
+      border-radius: 12px;
+      background: var(--tile);
+      color: var(--text);
+      font-size: 1.4rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tile.empty {
+      background: transparent;
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button.btn {
+      flex: 1;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #061018;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #status {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      opacity: 0.9;
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body data-theme="obsidian">
+  <main class="app">
+    <div class="top">
+      <strong>Tile Master Puzzle</strong>
+      <span id="stars">★ 0</span>
+    </div>
+    <div id="grid" class="grid"></div>
+    <div class="actions">
+      <button id="shuffleBtn" class="btn" type="button">Shuffle</button>
+      <button id="rewardBtn" class="btn" type="button">+1 Star (Ad)</button>
+      <button id="themeBtn" class="btn" type="button">Theme</button>
+    </div>
+    <div id="status">Ready</div>
+  </main>
 
+  <script src="./ad-bridge.js"></script>
+  <script>
+    window.addEventListener("error", function (e) {
+      const el = document.getElementById("status");
+      if (el) el.textContent = "Error: " + (e.message || "Unknown");
+    });
+
+    (function () {
+      const gridEl = document.getElementById("grid");
+      const starsEl = document.getElementById("stars");
+      const statusEl = document.getElementById("status");
+      let tiles = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+
+      function refreshStars() {
+        const st = window.AdBridge ? window.AdBridge.getState() : { stars: 0 };
+        starsEl.textContent = "★ " + (st.stars || 0);
+      }
+
+      function render() {
+        gridEl.innerHTML = "";
+        tiles.forEach((val, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tile" + (val === 0 ? " empty" : "");
+          btn.textContent = val === 0 ? "" : String(val);
+          btn.addEventListener("click", () => moveTile(idx));
+          gridEl.appendChild(btn);
+        });
+      }
+
+      function moveTile(idx) {
+        const emptyIdx = tiles.indexOf(0);
+        const r1 = Math.floor(idx / 3), c1 = idx % 3;
+        const r2 = Math.floor(emptyIdx / 3), c2 = emptyIdx % 3;
+        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1) {
+          [tiles[idx], tiles[emptyIdx]] = [tiles[emptyIdx], tiles[idx]];
+          render();
+          if (tiles.every((v, i) => v === (i === 8 ? 0 : i + 1)) && window.AdBridge) {
+            window.AdBridge.showRewarded("level_complete", ({ rewardStars }) => {
+              refreshStars();
+              statusEl.textContent = "Solved! +" + rewardStars + " stars";
+            });
+          }
+        }
+      }
+
+      document.getElementById("shuffleBtn").addEventListener("click", () => {
+        for (let i = tiles.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+        render();
+        statusEl.textContent = "Board shuffled";
+      });
+
+      document.getElementById("rewardBtn").addEventListener("click", () => {
+        if (!window.AdBridge) return;
+        window.AdBridge.showRewarded("checkpoint", ({ rewardStars }) => {
+          refreshStars();
+          statusEl.textContent = "Reward claimed: +" + rewardStars + " star";
+        });
+      });
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const next = document.body.dataset.theme === "emerald" ? "obsidian" : "emerald";
+        document.body.dataset.theme = next;
+        statusEl.textContent = "Theme: " + next;
+      });
+
+      refreshStars();
+      render();
+    })();
+  </script>
+</body>
+</html>
