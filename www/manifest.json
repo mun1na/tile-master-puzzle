@@ -1,1 +1,9 @@
-
+{
+  "name": "Tile Master Puzzle",
+  "short_name": "Tile Master",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": []
+}
