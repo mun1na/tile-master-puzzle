@@ -2,178 +2,876 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Tile Master Puzzle</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
-      --bg: #0b0f17;
-      --card: #141c2b;
-      --tile: #1f2a40;
-      --text: #e6edf7;
-      --accent: #38bdf8;
+      --bg-top: #0b1c33;
+      --bg-bot: #050c17;
+      --panel: rgba(17, 36, 61, 0.92);
+      --panel-border: rgba(125, 178, 235, 0.25);
+      --gold-1: #ffe07d;
+      --gold-2: #d8961b;
+      --green-1: #53d769;
+      --green-2: #1c8c3a;
+      --blue-1: #47a8ff;
+      --blue-2: #1a5ec4;
+      --purple-1: #9b6dff;
+      --purple-2: #5b2fb8;
+      --orange-1: #ffad33;
+      --orange-2: #cc6a00;
+      --text: #f4f8ff;
     }
-    body[data-theme="emerald"] {
-      --bg: #071412;
-      --card: #0f2420;
-      --tile: #173832;
-      --accent: #34d399;
-    }
-    * { box-sizing: border-box; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     body {
       margin: 0;
       min-height: 100vh;
-      background: var(--bg);
+      background: radial-gradient(circle at 50% 12%, #173a63 0%, var(--bg-top) 42%, var(--bg-bot) 100%);
       color: var(--text);
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       display: flex;
-      align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
     }
-    .app {
+
+    .screen {
       width: 100%;
-      max-width: 420px;
-      background: var(--card);
-      border-radius: 16px;
-      padding: 18px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      max-width: 430px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
     }
-    .top {
+    .screen.active { display: flex; }
+
+    .topbar {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .grid {
+
+    .pill, .icon-btn, .tag-btn {
+      border: 2px solid var(--gold-2);
+      background: linear-gradient(180deg, #27446b, #112238);
+      color: var(--text);
+      border-radius: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.45);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      font-size: 1.05rem;
+    }
+    .icon-btn {
+      width: 42px;
+      height: 42px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin: 14px 0;
+      place-items: center;
+      font-size: 1.1rem;
     }
+    .tag-btn {
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      letter-spacing: 0.4px;
+    }
+    .timer-pill {
+      border-color: #ffd859;
+      background: linear-gradient(180deg, #3a2b12, #1b150c);
+      color: #ffe885;
+    }
+    .timer-pill.danger {
+      border-color: #ff6b6b;
+      background: linear-gradient(180deg, #5c1919, #2b0c0c);
+      color: #ffb3b3;
+    }
+
+    .title-wrap { text-align: center; margin-top: 2px; }
+    .game-title {
+      margin: 0;
+      font-size: 2.35rem;
+      line-height: 1.02;
+      font-weight: 900;
+      background: linear-gradient(180deg, #fff2a6 0%, #f5b727 52%, #b86b00 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 0 rgba(6, 15, 29, 0.9));
+    }
+
+    .board-frame {
+      background: linear-gradient(180deg, #284870, #12243b);
+      border: 2px solid rgba(155, 206, 255, 0.35);
+      border-radius: 22px;
+      padding: 12px;
+      box-shadow: inset 0 2px 10px rgba(255,255,255,0.12), 0 12px 26px rgba(0,0,0,0.5);
+    }
+    .grid { display: grid; gap: 8px; }
+    .grid.g3 { grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .grid.g4 { grid-template-columns: repeat(4, 1fr); }
+    .grid.g5 { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+
     .tile {
       aspect-ratio: 1;
       border: 0;
-      border-radius: 12px;
-      background: var(--tile);
-      color: var(--text);
-      font-size: 1.4rem;
-      font-weight: 700;
+      border-radius: 13px;
+      color: #fff;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
       cursor: pointer;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.55);
+      transition: transform 0.08s ease;
     }
+    .grid.g3 .tile { font-size: 1.5rem; }
+    .grid.g4 .tile { font-size: 1.25rem; border-radius: 11px; }
+    .grid.g5 .tile { font-size: 0.98rem; border-radius: 9px; }
+    .tile:active { transform: scale(0.95); }
+
+    .tile.c-blue   { background: linear-gradient(180deg, var(--blue-1), var(--blue-2)); box-shadow: 0 4px 0 #0e387a; }
+    .tile.c-purple { background: linear-gradient(180deg, var(--purple-1), var(--purple-2)); box-shadow: 0 4px 0 #381a75; }
+    .tile.c-green  { background: linear-gradient(180deg, var(--green-1), var(--green-2)); box-shadow: 0 4px 0 #105723; }
+    .tile.c-orange { background: linear-gradient(180deg, var(--orange-1), var(--orange-2)); box-shadow: 0 4px 0 #7a3b00; }
     .tile.empty {
-      background: transparent;
-      border: 1px dashed rgba(255, 255, 255, 0.18);
+      background: rgba(6, 15, 29, 0.55);
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.65);
+      cursor: default;
     }
-    .actions {
+
+    .cta-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 16px;
+      border: 2px solid var(--gold-1);
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.45);
+    }
+    .cta-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.45); }
+    .btn-green { background: linear-gradient(180deg, var(--green-1), var(--green-2)); }
+    .btn-gold  { background: linear-gradient(180deg, #ffd34d, #c97b09); color: #1d1202; }
+    .btn-blue  { background: linear-gradient(180deg, #4ba8ff, #1b63c7); color: #fff; }
+
+    .levels-box {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      padding: 12px;
+    }
+    .levels-header {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 6px;
     }
-    button.btn {
-      flex: 1;
-      padding: 10px 12px;
-      border: 0;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #061018;
-      font-weight: 700;
+    .levels-heading {
+      font-size: 0.85rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #b7d2f0;
+    }
+    .page-controls { display: flex; gap: 6px; align-items: center; }
+    .page-btn {
+      border: 1px solid rgba(154, 203, 255, 0.45);
+      background: rgba(11, 25, 45, 0.9);
+      color: #fff;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-weight: 800;
+      font-size: 0.8rem;
       cursor: pointer;
     }
-    #status {
-      margin-top: 10px;
-      font-size: 0.9rem;
-      opacity: 0.9;
-      min-height: 1.2em;
+    .levels-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
+    .lvl-card {
+      border-radius: 13px;
+      padding: 9px 11px;
+      border: 1.5px solid rgba(154, 203, 255, 0.3);
+      background: rgba(11, 25, 45, 0.85);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .lvl-card.unlocked {
+      border-color: #5cd6ff;
+      background: linear-gradient(180deg, rgba(35, 92, 145, 0.7), rgba(16, 42, 74, 0.9));
+    }
+    .lvl-row { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 0.92rem; }
+    .tier-easy { color: #86efac; font-size: 0.72rem; font-weight: 800; }
+    .tier-semi { color: #fde047; font-size: 0.72rem; font-weight: 800; }
+    .tier-hard { color: #fca5a5; font-size: 0.72rem; font-weight: 800; }
+
+    .tool-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tool-btn {
+      padding: 11px 8px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(255, 214, 102, 0.55);
+      background: linear-gradient(180deg, #213d61, #102138);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tool-btn.accent { background: linear-gradient(180deg, #ffbe3b, #c97706); color: #1b1002; }
+
+    .stuck-box {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stuck-title { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.8px; color: #c7dcf5; margin-bottom: 9px; }
+    .stuck-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .mini-btn {
+      padding: 11px 10px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255,255,255,0.28);
+      font-weight: 900;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: rgba(220, 234, 250, 0.78);
+      margin-top: 2px;
+    }
+    .footer button {
+      background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 9, 18, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: linear-gradient(180deg, #163154, #0a1729);
+      border: 2px solid var(--gold-1);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: #ffd859;
+      text-shadow: 0 3px 0 rgba(0,0,0,0.65);
+    }
+    .stats-box {
+      background: rgba(7, 17, 32, 0.78);
+      border: 1.5px solid rgba(255, 214, 102, 0.45);
+      border-radius: 15px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .stat-row { display: flex; justify-content: space-between; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 24, 43, 0.96);
+      border: 1px solid var(--gold-2);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
   </style>
 </head>
-<body data-theme="obsidian">
-  <main class="app">
-    <div class="top">
-      <strong>Tile Master Puzzle</strong>
-      <span id="stars">★ 0</span>
+<body>
+  <!-- HOME SCREEN -->
+  <section id="homeScreen" class="screen active">
+    <div class="topbar">
+      <div class="pill">★ <span class="star-count">3</span></div>
+      <div style="display:flex;gap:8px;">
+        <button id="soundBtn" class="icon-btn" type="button" aria-label="Sound">🔊</button>
+        <button id="resetBtn" class="icon-btn" type="button" aria-label="Reset">⚙️</button>
+      </div>
     </div>
-    <div id="grid" class="grid"></div>
-    <div class="actions">
-      <button id="shuffleBtn" class="btn" type="button">Shuffle</button>
-      <button id="rewardBtn" class="btn" type="button">+1 Star (Ad)</button>
-      <button id="themeBtn" class="btn" type="button">Theme</button>
+
+    <div class="title-wrap">
+      <h1 class="game-title">Tile Master<br/>Puzzle</h1>
     </div>
-    <div id="status">Ready</div>
-  </main>
+
+    <div class="board-frame">
+      <div id="previewGrid" class="grid g3"></div>
+    </div>
+
+    <button id="playBtn" class="cta-btn btn-green" type="button">▶ PLAY</button>
+
+    <div class="levels-box">
+      <div class="levels-header">
+        <div class="levels-heading">LEVELS (1–60)</div>
+        <div class="page-controls">
+          <button id="prevPageBtn" class="page-btn" type="button">◀</button>
+          <span id="pageLabel" style="font-size:0.8rem;font-weight:800;">1–10</span>
+          <button id="nextPageBtn" class="page-btn" type="button">▶</button>
+        </div>
+      </div>
+      <div id="levelsGrid" class="levels-grid"></div>
+    </div>
+
+    <button id="homeAdBtn" class="cta-btn btn-gold" type="button">▶ WATCH AD (+3 ★)</button>
+
+    <div class="footer">
+      <button id="privacyBtn" type="button">Privacy Policy</button> | <span id="soundLabel">Sound: On</span>
+    </div>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section id="gameScreen" class="screen">
+    <div class="topbar">
+      <button id="homeBtn" class="icon-btn" type="button" aria-label="Home">🏠</button>
+      <div id="levelTag" class="tag-btn">LEVEL 1</div>
+      <div id="timerPill" class="pill timer-pill">⏱ <span id="timerText">05:00</span></div>
+      <div class="pill">★ <span class="star-count">3</span></div>
+    </div>
+
+    <div style="text-align:center;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+      <div id="movesTag" class="tag-btn">MOVES: 0 / 20</div>
+      <div id="diffTag" class="tag-btn tier-easy">EASY</div>
+    </div>
+
+    <div class="board-frame">
+      <div id="gameGrid" class="grid g3"></div>
+    </div>
+
+    <div class="tool-row">
+      <button id="undoBtn" class="tool-btn" type="button">↩ Undo</button>
+      <button id="hintBtn" class="tool-btn accent" type="button">💡 Hint (Ad)</button>
+      <button id="restartBtn" class="tool-btn" type="button">↻ Restart</button>
+    </div>
+
+    <div class="stuck-box">
+      <div class="stuck-title">STUCK? GET MORE MOVES</div>
+      <div class="stuck-row">
+        <button id="moreMovesAdBtn" class="mini-btn btn-gold" type="button">▶ WATCH AD (+10 MOVES)</button>
+        <button id="renewBtn" class="mini-btn btn-blue" type="button">★ RENEW (1 ★)</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <button id="privacyBtn2" type="button">Privacy Policy</button> | <span id="soundLabel2">Sound: On</span>
+    </div>
+  </section>
+
+  <!-- TIME UP MODAL -->
+  <div id="timeUpModal" class="modal">
+    <div class="modal-card">
+      <div style="font-size:2.1rem;">⏱️</div>
+      <h2 class="modal-title">TIME'S UP!</h2>
+      <div class="stats-box">
+        <div class="stat-row"><span>Stage:</span><span id="timeUpLevel">Level 1</span></div>
+        <div class="stat-row"><span>Moves Made:</span><span id="timeUpMoves">0</span></div>
+      </div>
+      <button id="continueAdBtn" class="cta-btn btn-gold" type="button">▶ WATCH AD (+30s CONTINUE)</button>
+      <button id="timeUpRestartBtn" class="cta-btn btn-green" type="button">↻ RESTART LEVEL</button>
+      <button id="timeUpHomeBtn" class="tool-btn" type="button">🏠 BACK TO LEVELS</button>
+    </div>
+  </div>
+
+  <!-- COMPLETE MODAL -->
+  <div id="completeModal" class="modal">
+    <div class="modal-card">
+      <div style="font-size:2.2rem;letter-spacing:4px;">⭐⭐⭐</div>
+      <h2 class="modal-title">LEVEL<br/>COMPLETE!</h2>
+      <div class="stats-box">
+        <div class="stat-row"><span>Moves Used:</span><span id="statMoves">0</span></div>
+        <div class="stat-row"><span>Bonus Points:</span><span id="statBonus">+250</span></div>
+        <div class="stat-row"><span>Stars Earned:</span><span id="statStars">+3 ★</span></div>
+      </div>
+      <button id="claim2xBtn" class="cta-btn btn-gold" type="button">▶ CLAIM 2X BONUS STARS (AD)</button>
+      <button id="nextLevelBtn" class="cta-btn btn-green" type="button">▶ NEXT LEVEL</button>
+      <button id="replayBtn" class="tool-btn" type="button">↻ RENEW / REPLAY LEVEL</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
 
   <script src="./ad-bridge.js"></script>
   <script>
-    window.addEventListener("error", function (e) {
-      const el = document.getElementById("status");
-      if (el) el.textContent = "Error: " + (e.message || "Unknown");
-    });
-
     (function () {
-      const gridEl = document.getElementById("grid");
-      const starsEl = document.getElementById("stars");
-      const statusEl = document.getElementById("status");
-      let tiles = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+      const COLORS = ["c-blue", "c-purple", "c-green", "c-orange"];
+      const TOTAL_LEVELS = 60;
+      const PAGE_SIZE = 10;
+      const LEVEL_TIME_SECONDS = 300; // ৫ মিনিট
 
-      function refreshStars() {
-        const st = window.AdBridge ? window.AdBridge.getState() : { stars: 0 };
-        starsEl.textContent = "★ " + (st.stars || 0);
+      const fallbackBridge = {
+        getRequiredStars: function (level) {
+          if (level <= 1) return 0;
+          if (level <= 10) return (level - 1) * 3;
+          if (level <= 15) return 27 + (level - 10) * 6;
+          return 57 + (level - 15) * 10;
+        },
+        getState: function () {
+          return { stars: 3, unlockedLevels: [1], currentLevel: 1, soundOn: true };
+        },
+        saveState: function () {},
+        unlockEligibleLevels: function () {
+          return { stars: 3, unlockedLevels: [1], currentLevel: 1, soundOn: true };
+        },
+        spendStars: function () {
+          return { ok: false, state: { stars: 0, unlockedLevels: [1], currentLevel: 1, soundOn: true } };
+        },
+        showRewarded: function (placement, onReward) {
+          const rewardStars = placement === "home_watch_ad" ? 3 : placement === "claim_2x_stars" ? 3 : placement === "more_moves" ? 10 : 0;
+          const payload = { ok: true, placement, rewardStars, state: state };
+          if (typeof onReward === "function") onReward(payload);
+          return Promise.resolve(payload);
+        }
+      };
+
+      const bridge = window.AdBridge || fallbackBridge;
+
+      let state = bridge.unlockEligibleLevels();
+      let levelPage = Math.floor(((state.currentLevel || 1) - 1) / PAGE_SIZE);
+      let board = [];
+      let history = [];
+      let moves = 0;
+      let maxMoves = 20;
+      let timeLeft = LEVEL_TIME_SECONDS;
+      let timerId = null;
+      let levelFinished = false;
+      let lastEarnedStars = 3;
+
+      const homeScreen = document.getElementById("homeScreen");
+      const gameScreen = document.getElementById("gameScreen");
+      const completeModal = document.getElementById("completeModal");
+      const timeUpModal = document.getElementById("timeUpModal");
+      const toastEl = document.getElementById("toast");
+
+      function getLevelConfig(lvl) {
+        if (lvl <= 10) {
+          return {
+            size: 3,
+            tier: "EASY",
+            tierClass: "tier-easy",
+            scrambleSteps: 1 + Math.floor(lvl * 0.5),
+            maxMoves: 20 + lvl * 2,
+            timeLimit: LEVEL_TIME_SECONDS,
+            rewardStars: 2
+          };
+        }
+        if (lvl <= 15) {
+          const s = lvl - 10;
+          return {
+            size: lvl <= 12 ? 3 : 4,
+            tier: "SEMI EASY",
+            tierClass: "tier-semi",
+            scrambleSteps: 12 + s * 2,
+            maxMoves: 30 + s * 4,
+            timeLimit: LEVEL_TIME_SECONDS,
+            rewardStars: 3
+          };
+        }
+        const h = lvl - 15;
+        return {
+          size: lvl <= 35 ? 4 : 5,
+          tier: "FULL HARD",
+          tierClass: "tier-hard",
+          scrambleSteps: Math.min(120, 35 + h * 2),
+          maxMoves: Math.max(35, 70 - Math.floor(h * 0.6)),
+          timeLimit: LEVEL_TIME_SECONDS,
+          rewardStars: 4
+        };
       }
 
-      function render() {
-        gridEl.innerHTML = "";
-        tiles.forEach((val, idx) => {
+      function formatTime(sec) {
+        const s = Math.max(0, sec);
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+      }
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function updateTimerUI() {
+        const el = document.getElementById("timerText");
+        const pill = document.getElementById("timerPill");
+        el.textContent = formatTime(timeLeft);
+        pill.classList.toggle("danger", timeLeft <= 15);
+      }
+
+      function startTimer() {
+        stopTimer();
+        updateTimerUI();
+        timerId = setInterval(() => {
+          if (levelFinished) return;
+          timeLeft -= 1;
+          updateTimerUI();
+          if (timeLeft <= 0) {
+            stopTimer();
+            document.getElementById("timeUpLevel").textContent = "Level " + state.currentLevel;
+            document.getElementById("timeUpMoves").textContent = String(moves);
+            timeUpModal.classList.add("open");
+          }
+        }, 1000);
+      }
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+      }
+
+      function save() {
+        bridge.saveState(state);
+        state = bridge.unlockEligibleLevels();
+        renderChrome();
+      }
+
+      function renderChrome() {
+        document.querySelectorAll(".star-count").forEach((el) => (el.textContent = state.stars));
+        const label = state.soundOn ? "Sound: On" : "Sound: Off";
+        document.getElementById("soundLabel").textContent = label;
+        document.getElementById("soundLabel2").textContent = label;
+        document.getElementById("soundBtn").textContent = state.soundOn ? "🔊" : "🔇";
+      }
+
+      function renderPreview() {
+        const el = document.getElementById("previewGrid");
+        const arr = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+        el.innerHTML = "";
+        arr.forEach((v, i) => {
+          const d = document.createElement("div");
+          d.className = "tile " + (v === 0 ? "empty" : COLORS[i % COLORS.length]);
+          d.textContent = v === 0 ? "" : v;
+          el.appendChild(d);
+        });
+      }
+
+      function renderLevels() {
+        const start = levelPage * PAGE_SIZE + 1;
+        const end = Math.min(TOTAL_LEVELS, start + PAGE_SIZE - 1);
+        document.getElementById("pageLabel").textContent = `${start}–${end}`;
+
+        const el = document.getElementById("levelsGrid");
+        el.innerHTML = "";
+        for (let lvl = start; lvl <= end; lvl++) {
+          const cfg = getLevelConfig(lvl);
+          const req = bridge.getRequiredStars(lvl);
+          const unlocked = state.unlockedLevels.includes(lvl) || state.stars >= req;
+
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "tile" + (val === 0 ? " empty" : "");
-          btn.textContent = val === 0 ? "" : String(val);
-          btn.addEventListener("click", () => moveTile(idx));
-          gridEl.appendChild(btn);
-        });
+          btn.className = "lvl-card" + (unlocked ? " unlocked" : "");
+          btn.innerHTML = unlocked
+            ? `<div class="lvl-row"><span>Lv ${lvl}</span><span class="${cfg.tierClass}">${cfg.tier}</span></div><small style="color:#86efac">✓ ${cfg.size}×${cfg.size} · 5m</small>`
+            : `<div class="lvl-row"><span>Lv ${lvl}</span><span>🔒</span></div><small style="color:#fbbf24">${req} ★ · ${cfg.tier}</small>`;
+
+          btn.addEventListener("click", () => {
+            if (!unlocked) {
+              toast(`Need ${req} ★ to unlock Level ${lvl}`);
+              return;
+            }
+            startLevel(lvl);
+          });
+          el.appendChild(btn);
+        }
+      }
+
+      function makeSolvableBoard(size, steps) {
+        const total = size * size;
+        const arr = Array.from({ length: total - 1 }, (_, i) => i + 1).concat(0);
+        let prevEmpty = -1;
+
+        for (let i = 0; i < steps; i++) {
+          const empty = arr.indexOf(0);
+          const r = Math.floor(empty / size), c = empty % size;
+          const neighbors = [];
+          if (r > 0) neighbors.push((r - 1) * size + c);
+          if (r < size - 1) neighbors.push((r + 1) * size + c);
+          if (c > 0) neighbors.push(r * size + (c - 1));
+          if (c < size - 1) neighbors.push(r * size + (c + 1));
+
+          const filtered = neighbors.filter((n) => n !== prevEmpty);
+          const pool = filtered.length ? filtered : neighbors;
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+
+          prevEmpty = empty;
+          [arr[empty], arr[pick]] = [arr[pick], arr[empty]];
+        }
+        return arr;
+      }
+
+      function startLevel(lvl) {
+        stopTimer();
+        levelFinished = false;
+        completeModal.classList.remove("open");
+        timeUpModal.classList.remove("open");
+
+        const safeLvl = Math.min(TOTAL_LEVELS, Math.max(1, lvl));
+        const cfg = getLevelConfig(safeLvl);
+        state.currentLevel = safeLvl;
+        levelPage = Math.floor((safeLvl - 1) / PAGE_SIZE);
+        save();
+
+        maxMoves = cfg.maxMoves;
+        timeLeft = cfg.timeLimit;
+        moves = 0;
+        history = [];
+        board = makeSolvableBoard(cfg.size, cfg.scrambleSteps);
+
+        homeScreen.classList.remove("active");
+        gameScreen.classList.add("active");
+        renderGame();
+        startTimer();
+      }
+
+      function isSolved() {
+        for (let i = 0; i < board.length - 1; i++) {
+          if (board[i] !== i + 1) return false;
+        }
+        return board[board.length - 1] === 0;
       }
 
       function moveTile(idx) {
-        const emptyIdx = tiles.indexOf(0);
-        const r1 = Math.floor(idx / 3), c1 = idx % 3;
-        const r2 = Math.floor(emptyIdx / 3), c2 = emptyIdx % 3;
-        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1) {
-          [tiles[idx], tiles[emptyIdx]] = [tiles[emptyIdx], tiles[idx]];
-          render();
-          if (tiles.every((v, i) => v === (i === 8 ? 0 : i + 1)) && window.AdBridge) {
-            window.AdBridge.showRewarded("level_complete", ({ rewardStars }) => {
-              refreshStars();
-              statusEl.textContent = "Solved! +" + rewardStars + " stars";
-            });
-          }
+        if (levelFinished || timeLeft <= 0) return;
+        const cfg = getLevelConfig(state.currentLevel);
+        const size = cfg.size;
+        const empty = board.indexOf(0);
+        const r1 = Math.floor(idx / size), c1 = idx % size;
+        const r2 = Math.floor(empty / size), c2 = empty % size;
+        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+
+        history.push(board.slice());
+        [board[idx], board[empty]] = [board[empty], board[idx]];
+        moves++;
+        renderGame();
+
+        if (isSolved()) {
+          finishLevel();
+        } else if (moves >= maxMoves) {
+          stopTimer();
+          document.getElementById("timeUpLevel").textContent = "Level " + state.currentLevel;
+          document.getElementById("timeUpMoves").textContent = String(moves);
+          timeUpModal.classList.add("open");
         }
       }
 
-      document.getElementById("shuffleBtn").addEventListener("click", () => {
-        for (let i = tiles.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-        }
-        render();
-        statusEl.textContent = "Board shuffled";
+      function finishLevel() {
+        stopTimer();
+        levelFinished = true;
+        const cfg = getLevelConfig(state.currentLevel);
+        lastEarnedStars = cfg.rewardStars;
+        state.stars += lastEarnedStars;
+        const nextLvl = Math.min(TOTAL_LEVELS, state.currentLevel + 1);
+        if (!state.unlockedLevels.includes(nextLvl)) state.unlockedLevels.push(nextLvl);
+        save();
+
+        document.getElementById("statMoves").textContent = String(moves);
+        document.getElementById("statBonus").textContent = "+" + (150 + state.currentLevel * 25);
+        document.getElementById("statStars").textContent = "+" + lastEarnedStars + " ★";
+        completeModal.classList.add("open");
+      }
+
+      function renderGame() {
+        const cfg = getLevelConfig(state.currentLevel);
+        const grid = document.getElementById("gameGrid");
+        grid.className = "grid " + (cfg.size === 3 ? "g3" : cfg.size === 4 ? "g4" : "g5");
+        grid.innerHTML = "";
+
+        board.forEach((val, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tile " + (val === 0 ? "empty" : COLORS[val % COLORS.length]);
+          btn.textContent = val === 0 ? "" : String(val);
+          btn.addEventListener("click", () => moveTile(idx));
+          grid.appendChild(btn);
+        });
+
+        document.getElementById("levelTag").textContent = "LEVEL " + state.currentLevel;
+        document.getElementById("movesTag").textContent = `MOVES: ${moves} / ${maxMoves}`;
+        const diffEl = document.getElementById("diffTag");
+        diffEl.textContent = cfg.tier;
+        diffEl.className = "tag-btn " + cfg.tierClass;
+        updateTimerUI();
+      }
+
+      document.getElementById("prevPageBtn").addEventListener("click", () => {
+        levelPage = Math.max(0, levelPage - 1);
+        renderLevels();
+      });
+      document.getElementById("nextPageBtn").addEventListener("click", () => {
+        const maxPage = Math.floor((TOTAL_LEVELS - 1) / PAGE_SIZE);
+        levelPage = Math.min(maxPage, levelPage + 1);
+        renderLevels();
       });
 
-      document.getElementById("rewardBtn").addEventListener("click", () => {
-        if (!window.AdBridge) return;
-        window.AdBridge.showRewarded("checkpoint", ({ rewardStars }) => {
-          refreshStars();
-          statusEl.textContent = "Reward claimed: +" + rewardStars + " star";
+      document.getElementById("playBtn").addEventListener("click", () => startLevel(state.currentLevel || 1));
+      document.getElementById("homeBtn").addEventListener("click", () => {
+        stopTimer();
+        gameScreen.classList.remove("active");
+        homeScreen.classList.add("active");
+        renderLevels();
+      });
+
+      document.getElementById("homeAdBtn").addEventListener("click", () => {
+        bridge.showRewarded("home_watch_ad", ({ rewardStars, state: s }) => {
+          state = s || state;
+          if (!s && rewardStars) state.stars += rewardStars;
+          save();
+          renderLevels();
+          toast(`Earned +${rewardStars} ★`);
         });
       });
 
-      document.getElementById("themeBtn").addEventListener("click", () => {
-        const next = document.body.dataset.theme === "emerald" ? "obsidian" : "emerald";
-        document.body.dataset.theme = next;
-        statusEl.textContent = "Theme: " + next;
+      document.getElementById("undoBtn").addEventListener("click", () => {
+        if (!history.length) return toast("Nothing to undo");
+        board = history.pop();
+        moves = Math.max(0, moves - 1);
+        renderGame();
       });
 
-      refreshStars();
-      render();
+      document.getElementById("restartBtn").addEventListener("click", () => {
+        startLevel(state.currentLevel);
+        toast("Level restarted");
+      });
+
+      document.getElementById("hintBtn").addEventListener("click", () => {
+        bridge.showRewarded("hint", () => {
+          const size = getLevelConfig(state.currentLevel).size;
+          const empty = board.indexOf(0);
+          const r = Math.floor(empty / size), c = empty % size;
+          const target = r > 0 ? (r - 1) * size + c : empty + 1;
+          if (target < board.length) moveTile(target);
+          toast("Hint applied");
+        });
+      });
+
+      document.getElementById("moreMovesAdBtn").addEventListener("click", () => {
+        bridge.showRewarded("more_moves", ({ rewardStars }) => {
+          maxMoves += rewardStars || 10;
+          timeLeft += 15;
+          renderGame();
+          toast(`+${rewardStars || 10} moves & +15s`);
+        });
+      });
+
+      document.getElementById("renewBtn").addEventListener("click", () => {
+        const res = bridge.spendStars(1);
+        if (!res.ok) return toast("Need 1 ★ to renew");
+        state = res.state;
+        maxMoves += 10;
+        timeLeft += 20;
+        save();
+        renderGame();
+        toast("Renewed (+10 moves, +20s)");
+      });
+
+      document.getElementById("continueAdBtn").addEventListener("click", () => {
+        bridge.showRewarded("continue_timer", () => {
+          timeLeft = 30;
+          if (moves >= maxMoves) maxMoves += 10;
+          levelFinished = false;
+          timeUpModal.classList.remove("open");
+          renderGame();
+          startTimer();
+          toast("Continued from same spot (+30s)");
+        });
+      });
+
+      document.getElementById("timeUpRestartBtn").addEventListener("click", () => {
+        startLevel(state.currentLevel);
+      });
+
+      document.getElementById("timeUpHomeBtn").addEventListener("click", () => {
+        stopTimer();
+        timeUpModal.classList.remove("open");
+        gameScreen.classList.remove("active");
+        homeScreen.classList.add("active");
+        renderLevels();
+      });
+
+      document.getElementById("claim2xBtn").addEventListener("click", () => {
+        bridge.showRewarded("claim_2x_stars", ({ rewardStars, state: s }) => {
+          state = s || state;
+          if (!s && rewardStars) state.stars += rewardStars;
+          save();
+          document.getElementById("statStars").textContent = "+" + (lastEarnedStars + (rewardStars || 3)) + " ★";
+          toast("2X Bonus claimed!");
+        });
+      });
+
+      document.getElementById("nextLevelBtn").addEventListener("click", () => {
+        completeModal.classList.remove("open");
+        startLevel(Math.min(TOTAL_LEVELS, state.currentLevel + 1));
+      });
+
+      document.getElementById("replayBtn").addEventListener("click", () => {
+        completeModal.classList.remove("open");
+        startLevel(state.currentLevel);
+      });
+
+      function toggleSound() {
+        state.soundOn = !state.soundOn;
+        save();
+      }
+      document.getElementById("soundBtn").addEventListener("click", toggleSound);
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        stopTimer();
+        localStorage.removeItem("tmp_state_v4_timer_60lvl");
+        state = bridge.getState();
+        levelPage = 0;
+        save();
+        renderLevels();
+        toast("Progress reset");
+      });
+
+      const showPrivacy = () => toast("Offline local storage only. No personal data sold.");
+      document.getElementById("privacyBtn").addEventListener("click", showPrivacy);
+      document.getElementById("privacyBtn2").addEventListener("click", showPrivacy);
+
+      renderChrome();
+      renderPreview();
+      renderLevels();
     })();
   </script>
 </body>
