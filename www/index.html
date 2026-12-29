@@ -436,35 +436,69 @@
       const TOTAL_LEVELS = 60;
       const PAGE_SIZE = 10;
       const LEVEL_TIME_SECONDS = 300; // ৫ মিনিট
+      const STORAGE_KEY = "tmp_safe_state_v1";
 
-      const fallbackBridge = {
-        getRequiredStars: function (level) {
-          if (level <= 1) return 0;
-          if (level <= 10) return (level - 1) * 3;
-          if (level <= 15) return 27 + (level - 10) * 6;
-          return 57 + (level - 15) * 10;
-        },
-        getState: function () {
-          return { stars: 3, unlockedLevels: [1], currentLevel: 1, soundOn: true };
-        },
-        saveState: function () {},
-        unlockEligibleLevels: function () {
-          return { stars: 3, unlockedLevels: [1], currentLevel: 1, soundOn: true };
-        },
-        spendStars: function () {
-          return { ok: false, state: { stars: 0, unlockedLevels: [1], currentLevel: 1, soundOn: true } };
-        },
-        showRewarded: function (placement, onReward) {
-          const rewardStars = placement === "home_watch_ad" ? 3 : placement === "claim_2x_stars" ? 3 : placement === "more_moves" ? 10 : 0;
-          const payload = { ok: true, placement, rewardStars, state: state };
-          if (typeof onReward === "function") onReward(payload);
-          return Promise.resolve(payload);
+      function defaultState() {
+        return { stars: 3, unlockedLevels: [1], currentLevel: 1, soundOn: true };
+      }
+
+      function readLocalState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const p = JSON.parse(raw);
+          return {
+            stars: Number.isFinite(Number(p.stars)) ? Number(p.stars) : 3,
+            unlockedLevels: Array.isArray(p.unlockedLevels) && p.unlockedLevels.length ? p.unlockedLevels : [1],
+            currentLevel: Math.min(TOTAL_LEVELS, Math.max(1, Number(p.currentLevel) || 1)),
+            soundOn: p.soundOn !== false
+          };
+        } catch (_) {
+          return defaultState();
         }
-      };
+      }
 
-      const bridge = window.AdBridge || fallbackBridge;
+      function writeLocalState(st) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+        } catch (_) {}
+      }
 
-      let state = bridge.unlockEligibleLevels();
+      function getRequiredStars(level) {
+        const ext = window.AdBridge && typeof window.AdBridge.getRequiredStars === "function";
+        if (ext) return window.AdBridge.getRequiredStars(level);
+        if (level <= 1) return 0;
+        if (level <= 10) return (level - 1) * 3;
+        if (level <= 15) return 27 + (level - 10) * 6;
+        return 57 + (level - 15) * 10;
+      }
+
+      function syncUnlock(st) {
+        const set = new Set([1, ...(st.unlockedLevels || [])]);
+        for (let lvl = 1; lvl <= TOTAL_LEVELS; lvl++) {
+          if (st.stars >= getRequiredStars(lvl)) set.add(lvl);
+        }
+        st.unlockedLevels = Array.from(set).sort((a, b) => a - b);
+        return st;
+      }
+
+      function safeRewarded(placement, fallbackStars, cb) {
+        const ext = window.AdBridge && typeof window.AdBridge.showRewarded === "function";
+        if (ext) {
+          try {
+            window.AdBridge.showRewarded(placement, (res) => {
+              const earned = res && typeof res.rewardStars === "number" ? res.rewardStars : fallbackStars;
+              cb(earned, res && res.state ? res.state : null);
+            });
+            return;
+          } catch (_) {}
+        }
+        cb(fallbackStars, null);
+      }
+
+      let state = syncUnlock(readLocalState());
+      writeLocalState(state);
+
       let levelPage = Math.floor(((state.currentLevel || 1) - 1) / PAGE_SIZE);
       let board = [];
       let history = [];
@@ -562,8 +596,11 @@
       }
 
       function save() {
-        bridge.saveState(state);
-        state = bridge.unlockEligibleLevels();
+        state = syncUnlock(state);
+        writeLocalState(state);
+        if (window.AdBridge && typeof window.AdBridge.saveState === "function") {
+          try { window.AdBridge.saveState(state); } catch (_) {}
+        }
         renderChrome();
       }
 
@@ -596,7 +633,7 @@
         el.innerHTML = "";
         for (let lvl = start; lvl <= end; lvl++) {
           const cfg = getLevelConfig(lvl);
-          const req = bridge.getRequiredStars(lvl);
+          const req = getRequiredStars(lvl);
           const unlocked = state.unlockedLevels.includes(lvl) || state.stars >= req;
 
           const btn = document.createElement("button");
@@ -754,12 +791,15 @@
       });
 
       document.getElementById("homeAdBtn").addEventListener("click", () => {
-        bridge.showRewarded("home_watch_ad", ({ rewardStars, state: s }) => {
-          state = s || state;
-          if (!s && rewardStars) state.stars += rewardStars;
+        safeRewarded("home_watch_ad", 3, (earned, extState) => {
+          if (extState && typeof extState.stars === "number") {
+            state.stars = extState.stars;
+          } else {
+            state.stars += earned;
+          }
           save();
           renderLevels();
-          toast(`Earned +${rewardStars} ★`);
+          toast(`Earned +${earned} ★`);
         });
       });
 
@@ -776,7 +816,7 @@
       });
 
       document.getElementById("hintBtn").addEventListener("click", () => {
-        bridge.showRewarded("hint", () => {
+        safeRewarded("hint", 0, () => {
           const size = getLevelConfig(state.currentLevel).size;
           const empty = board.indexOf(0);
           const r = Math.floor(empty / size), c = empty % size;
@@ -787,18 +827,18 @@
       });
 
       document.getElementById("moreMovesAdBtn").addEventListener("click", () => {
-        bridge.showRewarded("more_moves", ({ rewardStars }) => {
-          maxMoves += rewardStars || 10;
+        safeRewarded("more_moves", 10, (earned) => {
+          const addMoves = earned > 0 ? earned : 10;
+          maxMoves += addMoves;
           timeLeft += 15;
           renderGame();
-          toast(`+${rewardStars || 10} moves & +15s`);
+          toast(`+${addMoves} moves & +15s`);
         });
       });
 
       document.getElementById("renewBtn").addEventListener("click", () => {
-        const res = bridge.spendStars(1);
-        if (!res.ok) return toast("Need 1 ★ to renew");
-        state = res.state;
+        if (state.stars < 1) return toast("Need 1 ★ to renew");
+        state.stars -= 1;
         maxMoves += 10;
         timeLeft += 20;
         save();
@@ -807,7 +847,7 @@
       });
 
       document.getElementById("continueAdBtn").addEventListener("click", () => {
-        bridge.showRewarded("continue_timer", () => {
+        safeRewarded("continue_timer", 0, () => {
           timeLeft = 30;
           if (moves >= maxMoves) maxMoves += 10;
           levelFinished = false;
@@ -831,11 +871,15 @@
       });
 
       document.getElementById("claim2xBtn").addEventListener("click", () => {
-        bridge.showRewarded("claim_2x_stars", ({ rewardStars, state: s }) => {
-          state = s || state;
-          if (!s && rewardStars) state.stars += rewardStars;
+        safeRewarded("claim_2x_stars", 3, (earned, extState) => {
+          const bonusStars = earned > 0 ? earned : 3;
+          if (extState && typeof extState.stars === "number") {
+            state.stars = extState.stars;
+          } else {
+            state.stars += bonusStars;
+          }
           save();
-          document.getElementById("statStars").textContent = "+" + (lastEarnedStars + (rewardStars || 3)) + " ★";
+          document.getElementById("statStars").textContent = "+" + (lastEarnedStars + bonusStars) + " ★";
           toast("2X Bonus claimed!");
         });
       });
@@ -857,8 +901,8 @@
       document.getElementById("soundBtn").addEventListener("click", toggleSound);
       document.getElementById("resetBtn").addEventListener("click", () => {
         stopTimer();
-        localStorage.removeItem("tmp_state_v4_timer_60lvl");
-        state = bridge.getState();
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        state = defaultState();
         levelPage = 0;
         save();
         renderLevels();
